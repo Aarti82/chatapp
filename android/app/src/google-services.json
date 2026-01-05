@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "1048841127437",
+    "firebase_url": "https://chat-app-c5eac-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "chat-app-c5eac",
+    "storage_bucket": "chat-app-c5eac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1048841127437:android:c754a41d0e65ccd3eef744",
+        "android_client_info": {
+          "package_name": "com.example.chatapp"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1048841127437-d29c1dn30l4n525q4g3f9eobcpvnedgq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdjQyffIquN-Cg1J0EMzEjJyf2Udy3rXI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1048841127437-d29c1dn30l4n525q4g3f9eobcpvnedgq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
