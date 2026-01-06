@@ -1,48 +1,149 @@
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:pinput/pinput.dart';
-
-import 'bloc/otp_bloc.dart';
-// import "package:chatapp/repository/screens/home/home_screen.dart";
 import 'package:chatapp/repository/screens/profile/profilescreen.dart';
-
-
 import 'package:chatapp/domain/constants/appcolors.dart';
 import 'package:chatapp/repository/screens/widgets/uihelper.dart';
 
 class OTPScreen extends StatefulWidget {
-  const OTPScreen({super.key});
+  final String phoneNumber;
+
+  const OTPScreen({super.key, required this.phoneNumber});
 
   @override
   State<OTPScreen> createState() => _OTPScreenState();
 }
 
-class _OTPScreenState extends State<OTPScreen>
-    with SingleTickerProviderStateMixin {
+class _OTPScreenState extends State<OTPScreen> {
   final TextEditingController _otpController = TextEditingController();
-  late AnimationController _shakeController;
-  late Animation<double> _shakeAnimation;
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+
+  String? verificationId;
+  bool isLoading = false;
+  String? errorMessage;
 
   Timer? _timer;
   int _secondsLeft = 30;
+  bool canResend = false;
 
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    _sendOTP();
+  }
 
-    _shakeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
+  Future<void> _sendOTP() async {
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+      canResend = false;
+    });
+
+    await _auth.verifyPhoneNumber(
+      phoneNumber: widget.phoneNumber,
+      timeout: const Duration(seconds: 60),
+      verificationCompleted: (PhoneAuthCredential credential) async {
+        // Auto-verification (Android only)
+        await _signInWithCredential(credential);
+      },
+      verificationFailed: (FirebaseAuthException e) {
+        setState(() {
+          isLoading = false;
+          errorMessage = e.message ?? "Verification failed";
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage!), backgroundColor: Colors.red),
+        );
+      },
+      codeSent: (String verId, int? resendToken) {
+        setState(() {
+          verificationId = verId;
+          isLoading = false;
+        });
+        _startTimer();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("OTP sent successfully!"),
+            backgroundColor: Colors.green,
+          ),
+        );
+      },
+      codeAutoRetrievalTimeout: (String verId) {
+        setState(() {
+          verificationId = verId;
+        });
+      },
     );
+  }
 
-    _shakeAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0, end: -10), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: -10, end: 10), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 10, end: 0), weight: 1),
-    ]).animate(_shakeController);
+  Future<void> _verifyOTP(String otp) async {
+    if (verificationId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please request OTP first"),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      PhoneAuthCredential credential = PhoneAuthProvider.credential(
+        verificationId: verificationId!,
+        smsCode: otp,
+      );
+
+      await _signInWithCredential(credential);
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        isLoading = false;
+        errorMessage = e.code == 'invalid-verification-code'
+            ? "Invalid OTP. Please try again."
+            : "Authentication failed";
+      });
+
+      _otpController.clear();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage!), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  Future<void> _signInWithCredential(PhoneAuthCredential credential) async {
+    try {
+      await _auth.signInWithCredential(credential);
+
+      setState(() {
+        isLoading = false;
+      });
+
+      // Navigate to profile screen
+      if (mounted) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (_) => const Profilescreen()),
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      setState(() {
+        isLoading = false;
+        errorMessage = "Authentication failed: ${e.message}";
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage!), backgroundColor: Colors.red),
+      );
+    }
   }
 
   void _startTimer() {
@@ -51,7 +152,9 @@ class _OTPScreenState extends State<OTPScreen>
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_secondsLeft == 0) {
         timer.cancel();
-        context.read<OtpBloc>().add(ResendOtp());
+        setState(() {
+          canResend = true;
+        });
       } else {
         setState(() => _secondsLeft--);
       }
@@ -62,7 +165,6 @@ class _OTPScreenState extends State<OTPScreen>
   void dispose() {
     _timer?.cancel();
     _otpController.dispose();
-    _shakeController.dispose();
     super.dispose();
   }
 
@@ -70,107 +172,115 @@ class _OTPScreenState extends State<OTPScreen>
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-   final pinTheme = PinTheme(
+    final pinTheme = PinTheme(
       width: 56,
       height: 56,
       textStyle: TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w600,
-        color: isDark
-            ? AppColors.otptextdark
-            : AppColors.otptextlight, // ✅ BLACK IN LIGHT MODE
+        color: isDark ? AppColors.otptextdark : AppColors.otptextlight,
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.otpdarkmode : AppColors.otplightmode,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
+          color: errorMessage != null
+              ? Colors.red
+              : (isDark ? Colors.grey.shade700 : Colors.grey.shade300),
         ),
       ),
     );
 
-    return BlocProvider(
-      create: (_) => OtpBloc(),
-      child: BlocListener<OtpBloc, OtpState>(
-        listener: (context, state) {
-          if (state is OtpError) {
-            _shakeController.forward(from: 0);
-            _otpController.clear();
-          }
-          if (state is OtpSuccess) {
-            Navigator.pushReplacementNamed(context, "/home");
-          }
-          if (state is OtpResendReady) {
-            _startTimer();
-          }
-        },
-        child: Scaffold(
-          appBar: AppBar(
-            backgroundColor: isDark
-                ? AppColors.scaffolddark
-                : AppColors.scaffoldlight,
-            leading: IconButton(
-              icon: const Icon(CupertinoIcons.back),
-              onPressed: () => Navigator.pop(context),
-            ),
-          ),
-          body: SafeArea(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  UiHelper.customText(
-                    text: "Enter Code",
-                    fontSize: 24,
-                    context: context,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: "bold",
+    final focusedPinTheme = pinTheme.copyWith(
+      decoration: pinTheme.decoration!.copyWith(
+        border: Border.all(
+          color: errorMessage != null ? Colors.red : Colors.blue,
+          width: 2,
+        ),
+      ),
+    );
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: isDark
+            ? AppColors.scaffolddark
+            : AppColors.scaffoldlight,
+        leading: IconButton(
+          icon: const Icon(CupertinoIcons.back),
+          onPressed: () => Navigator.pop(context),
+        ),
+      ),
+      backgroundColor: isDark
+          ? AppColors.scaffolddark
+          : AppColors.scaffoldlight,
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                UiHelper.customText(
+                  text: "Enter Code",
+                  fontSize: 24,
+                  context: context,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: "bold",
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "We sent an OTP to ${widget.phoneNumber}",
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                   ),
-                  const SizedBox(height: 10),
-
-                  AnimatedBuilder(
-                    animation: _shakeAnimation,
-                    builder: (context, child) {
-                      return Transform.translate(
-                        offset: Offset(_shakeAnimation.value, 0),
-                        child: child,
-                      );
+                ),
+                const SizedBox(height: 30),
+                if (isLoading)
+                  const CircularProgressIndicator()
+                else
+                  Pinput(
+                    controller: _otpController,
+                    length: 6,
+                    defaultPinTheme: pinTheme,
+                    focusedPinTheme: focusedPinTheme,
+                    autofocus: true,
+                    onCompleted: (pin) {
+                      _verifyOTP(pin);
                     },
-                    child: Pinput(
-                      controller: _otpController,
-                      length: 6,
-                      defaultPinTheme: pinTheme,
-                      autofocus: true,
-                     onSubmitted: (value) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const Profilescreen(),
-                          ),
-                        );
-                      },
-                    //  AndroidSmsAutofillMethod:
-                    //       AndroidSmsAutofillMethod.smsUserConsentApi,
-                    //   listenForMultipleSmsOnAndroid: false,
-
-                      onCompleted: (pin) {
-                        context.read<OtpBloc>().add(SubmitOtp(pin));
-                      },
+                  ),
+                if (errorMessage != null) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    errorMessage!,
+                    style: const TextStyle(color: Colors.red, fontSize: 12),
+                  ),
+                ],
+                const SizedBox(height: 20),
+                if (!canResend)
+                  Text(
+                    "Resend OTP in $_secondsLeft s",
+                    style: TextStyle(
+                      color: isDark
+                          ? Colors.grey.shade400
+                          : Colors.grey.shade600,
+                    ),
+                  )
+                else
+                  TextButton(
+                    onPressed: () {
+                      _otpController.clear();
+                      _sendOTP();
+                    },
+                    child: const Text(
+                      "Resend OTP",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  _secondsLeft > 0
-                      ? Text("Resend OTP in $_secondsLeft s")
-                      : TextButton(
-                          onPressed: () {
-                            context.read<OtpBloc>().add(ResendOtp());
-                          },
-                          child: const Text("Resend OTP"),
-                        ),
-                ],
-              ),
+              ],
             ),
           ),
         ),

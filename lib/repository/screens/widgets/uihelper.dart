@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:chatapp/domain/constants/appcolors.dart';
 
 class UiHelper {
@@ -8,37 +9,60 @@ class UiHelper {
 
   static Widget customTextField({
     required TextEditingController controller,
-    required String Text,
-    required TextInputType TextInputType,
+    required String text, // ✅ CHANGED: Text → text (lowercase)
+    required TextInputType
+    textInputType, // ✅ CHANGED: TextInputType → textInputType
     required BuildContext context,
     required ValueChanged<String> onChanged,
+    String? errorText,
+    int? maxLength,
+    List<TextInputFormatter>? inputFormatters,
   }) {
-    return Container(
-      height: 45,
-      width: 350,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.containerdarkmode
-            : AppColors.containerlightmode,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 10),
-        child: TextField(
-          controller: controller,
-          keyboardType: TextInputType,
-          onChanged: onChanged,
-          decoration: InputDecoration(
-            hintText: Text,
-            hintStyle: TextStyle(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.hintdarkmode
-                  : AppColors.hintlightmode,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 45,
+          width: 350,
+          decoration: BoxDecoration(
+            color: Theme.of(context).brightness == Brightness.dark
+                ? AppColors.containerdarkmode
+                : AppColors.containerlightmode,
+            borderRadius: BorderRadius.circular(7),
+            border: Border.all(
+              color: errorText != null ? Colors.red : Colors.transparent,
             ),
-            border: InputBorder.none,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.only(left: 10),
+            child: TextField(
+              controller: controller,
+              keyboardType: textInputType, // ✅ CHANGED: lowercase
+              onChanged: onChanged,
+              maxLength: maxLength,
+              inputFormatters: inputFormatters,
+              decoration: InputDecoration(
+                counterText: "",
+                hintText: text, // ✅ CHANGED: lowercase
+                hintStyle: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.hintdarkmode
+                      : AppColors.hintlightmode,
+                ),
+                border: InputBorder.none,
+              ),
+            ),
           ),
         ),
-      ),
+        if (errorText != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, left: 4),
+            child: Text(
+              errorText,
+              style: const TextStyle(color: Colors.red, fontSize: 12),
+            ),
+          ),
+      ],
     );
   }
 

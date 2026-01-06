@@ -16,3 +16,7 @@
 //     debugPrint("Web permission: ${settings.authorizationStatus}");
 //   }
 // }
+
+// class FirebaseMessaging {
+//   static get instance => null;
+// }

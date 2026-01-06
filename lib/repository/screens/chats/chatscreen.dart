@@ -1,7 +1,12 @@
 import 'dart:ui';
+import 'package:chatapp/repository/screens/chat_detail/chat_detail_screen.dart';
+import 'package:chatapp/repository/screens/chats/chat_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:chatapp/domain/constants/appcolors.dart';
+import 'package:chatapp/domain/models/user_model.dart';
+import 'package:chatapp/services/user_service.dart';
+// ✅ Add this import
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -12,6 +17,7 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final UserService _userService = UserService();
   String query = "";
 
   final List<Map<String, dynamic>> chats = [
@@ -53,9 +59,7 @@ class _ChatScreenState extends State<ChatScreen> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: isDark
-          ? AppColors.scaffolddark
-          : AppColors.scaffoldlight,
+      backgroundColor: isDark ? AppColors.scaffolddark : AppColors.scaffoldlight,
       body: SafeArea(
         child: Column(
           children: [
@@ -69,7 +73,6 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  // ──────────────────────────────── AppBar
   Widget _blurAppBar(bool isDark) {
     return ClipRect(
       child: BackdropFilter(
@@ -85,24 +88,18 @@ class _ChatScreenState extends State<ChatScreen> {
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w600,
-                  color: isDark
-                      ? AppColors.textdarkmode
-                      : AppColors.textlightmode,
+                  color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
                 ),
               ),
               const Spacer(),
               Icon(
                 CupertinoIcons.square_pencil,
-                color: isDark
-                    ? AppColors.textdarkmode
-                    : AppColors.textlightmode,
+                color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
               ),
               const SizedBox(width: 16),
               Icon(
                 CupertinoIcons.line_horizontal_3,
-                color: isDark
-                    ? AppColors.textdarkmode
-                    : AppColors.textlightmode,
+                color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
               ),
             ],
           ),
@@ -111,40 +108,73 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  // ──────────────────────────────── Stories
   Widget _storiesRow(bool isDark) {
     return SizedBox(
       height: 100,
-      child: ListView(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        scrollDirection: Axis.horizontal,
-        children: [
-          _storyAdd(isDark),
-          _storyAvatar("Midala Hu..", image: true),
-          _storyAvatar("Salsabila", initials: "SA", active: true),
-        ],
+      child: StreamBuilder<UserModel?>(
+        stream: _userService.getCurrentUserStream(),
+        builder: (context, snapshot) {
+          final currentUser = snapshot.data;
+
+          return ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            scrollDirection: Axis.horizontal,
+            children: [
+              _storyAdd(isDark, currentUser),
+              _storyAvatar("Midala Hu..", image: true),
+              _storyAvatar("Salsabila", initials: "SA", active: true),
+            ],
+          );
+        },
       ),
     );
   }
 
-  Widget _storyAdd(bool isDark) {
+  Widget _storyAdd(bool isDark, UserModel? user) {
+    final hasPhoto = user?.photoURL.isNotEmpty ?? false;
+
     return Padding(
       padding: const EdgeInsets.only(right: 12),
       child: Column(
         children: [
-          CircleAvatar(
-            radius: 26,
-            backgroundColor: isDark
-                ? AppColors.containerdarkmode
-                : AppColors.containerlightmode,
-            child: Icon(
-              Icons.add,
-              color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
-            ),
+          Stack(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: Colors.blue,
+                backgroundImage: hasPhoto ? NetworkImage(user!.photoURL) : null,
+                child: !hasPhoto
+                    ? Text(
+                        user?.initials ?? "YS",
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                        ),
+                      )
+                    : null,
+              ),
+              Positioned(
+                bottom: 0,
+                right: 0,
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: isDark ? AppColors.scaffolddark : AppColors.scaffoldlight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.add_circle,
+                    color: Colors.blue,
+                    size: 16,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Text(
-            "Your Story",
+            user?.firstName ?? "Your Story",
             style: TextStyle(
               fontSize: 12,
               color: isDark ? AppColors.hintdarkmode : AppColors.hintlightmode,
@@ -171,6 +201,7 @@ class _ChatScreenState extends State<ChatScreen> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: active ? Colors.blue : Colors.transparent,
+                width: 2,
               ),
             ),
             child: CircleAvatar(
@@ -197,7 +228,6 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  // ──────────────────────────────── Search (NOW WORKING)
   Widget _searchBar(bool isDark) {
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -225,7 +255,6 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  // ──────────────────────────────── Chat List (FILTERED)
   Widget _chatList(bool isDark, List<Map<String, dynamic>> list) {
     return ListView(
       children: list.map((chat) {
@@ -241,90 +270,3 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-// ──────────────────────────────── Chat Tile (UNCHANGED)
-class ChatTile extends StatelessWidget {
-  final String name;
-  final String message;
-  final String? initials;
-  final bool online;
-  final int unread;
-
-  const ChatTile({
-    super.key,
-    required this.name,
-    required this.message,
-    this.initials,
-    this.online = false,
-    this.unread = 0,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return ListTile(
-      leading: Stack(
-        children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: Colors.blue,
-            child: initials != null
-                ? Text(
-                    initials!,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  )
-                : null,
-          ),
-          if (online)
-            Positioned(
-              bottom: 0,
-              right: 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  color: Colors.greenAccent,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark
-                        ? AppColors.scaffolddark
-                        : AppColors.scaffoldlight,
-                    width: 2,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-      title: Text(
-        name,
-        style: TextStyle(
-          fontWeight: FontWeight.w600,
-          color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
-        ),
-      ),
-      subtitle: Text(
-        message,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: isDark ? AppColors.hintdarkmode : AppColors.hintlightmode,
-        ),
-      ),
-      trailing: unread > 0
-          ? CircleAvatar(
-              radius: 10,
-              backgroundColor: Colors.blue,
-              child: Text(
-                unread.toString(),
-                style: const TextStyle(color: Colors.white, fontSize: 12),
-              ),
-            )
-          : null,
-      onTap: () {},
-    );
-  }
-}

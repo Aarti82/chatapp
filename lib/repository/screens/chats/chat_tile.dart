@@ -1,24 +1,22 @@
-import 'package:flutter/material.dart';
 import 'package:chatapp/domain/constants/appcolors.dart';
+import 'package:chatapp/domain/models/user_model.dart';
+import 'package:chatapp/repository/screens/chat_detail/chat_detail_screen.dart';
+import 'package:flutter/material.dart';
 
 class ChatTile extends StatelessWidget {
   final String name;
   final String message;
-  final String time;
-  final int unread;
-  final bool online;
-  final String? image;
   final String? initials;
+  final bool online;
+  final int unread;
 
   const ChatTile({
     super.key,
     required this.name,
     required this.message,
-    required this.time,
-    this.unread = 0,
-    this.online = false,
-    this.image,
     this.initials,
+    this.online = false,
+    this.unread = 0,
   });
 
   @override
@@ -26,16 +24,14 @@ class ChatTile extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Stack(
         children: [
           CircleAvatar(
             radius: 24,
-            backgroundColor: AppColors.buttonlightmode,
-            backgroundImage: image != null ? NetworkImage(image!) : null,
-            child: image == null
+            backgroundColor: Colors.blue,
+            child: initials != null
                 ? Text(
-                    initials ?? name[0],
+                    initials!,
                     style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.bold,
@@ -67,44 +63,48 @@ class ChatTile extends StatelessWidget {
       title: Text(
         name,
         style: TextStyle(
-          color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
           fontWeight: FontWeight.w600,
+          color: isDark ? AppColors.textdarkmode : AppColors.textlightmode,
         ),
       ),
       subtitle: Text(
         message,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           color: isDark ? AppColors.hintdarkmode : AppColors.hintlightmode,
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
       ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            time,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? AppColors.hintdarkmode : AppColors.hintlightmode,
-            ),
-          ),
-          if (unread > 0) ...[
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
-                color: Color(0xFF2563EB),
-                shape: BoxShape.circle,
-              ),
+      trailing: unread > 0
+          ? CircleAvatar(
+              radius: 10,
+              backgroundColor: Colors.blue,
               child: Text(
                 unread.toString(),
-                style: const TextStyle(color: Colors.white, fontSize: 11),
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+            )
+          : null,
+      onTap: () {
+        // ✅ Navigate to chat detail screen
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ChatDetailScreen(
+              receiver: UserModel(
+                uid: 'temp_id',
+                firstName: name.split(' ').first,
+                lastName: name.split(' ').length > 1
+                    ? name.split(' ').last
+                    : '',
+                displayName: name,
+                phoneNumber: '+1234567890',
+                photoURL: '',
               ),
             ),
-          ],
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }
